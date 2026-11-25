@@ -269,7 +269,7 @@ class Sincronismo(unittest.TestCase):
             self.assertEqual(sync_sgf.periodo_consulta("2026-10-01", "2026-10-31"), ("2026-10-01", "2026-10-31"))
         finally:
             sync_sgf.janela_financeira = original
-        self.assertIn("inicioEl.value = vigente.slice(0, 8) + '01'", sync_sgf.HTML)
+        self.assertIn("inicioEl.value = dataBr(vigente.slice(0, 8) + '01')", sync_sgf.HTML)
         self.assertNotIn("inicioEl.onchange = function() { limitarAoVigente(); render(); }", sync_sgf.HTML)
         self.assertIn("addEventListener('blur', aplicarPeriodo)", sync_sgf.HTML)
         self.assertIn("/painel/recorte", sync_sgf.HTML)
@@ -784,6 +784,7 @@ class Sincronismo(unittest.TestCase):
             self.assertNotIn("Consultar", html)
             self.assertIn("COMPRE AQUI | MATRIZ", html)
             self.assertNotIn("CAUCAIA", html)
+            self.assertIn("de 01/11/2026 a 13/11/2026", html)
         finally:
             with aplicacao.conectar() as conn:
                 conn.execute("DELETE FROM usuario_lojas WHERE usuario_id = ?", (usuario["id"],))
@@ -901,7 +902,11 @@ class Sincronismo(unittest.TestCase):
             self.assertNotIn("CAUCAIA", html)
             hoje = date.today()
             ano = hoje.year if hoje.month >= 7 else hoje.year - 1
-            self.assertIn(f'value="{ano}-07-01"', html)
+            self.assertIn(f'value="01/07/{ano}"', html)
+            self.assertEqual(aplicacao.normalizar_data("25/11/2026"), "2026-11-25")
+            self.assertEqual(aplicacao.normalizar_data("2026-11-25"), "2026-11-25")
+            self.assertEqual(aplicacao.data_br("2026-11-25"), "25/11/2026")
+            self.assertEqual(aplicacao.normalizar_data("31/02/2026"), "")
         finally:
             with aplicacao.conectar() as conn:
                 conn.execute("DELETE FROM usuario_lojas WHERE usuario_id = ?", (usuario["id"],))

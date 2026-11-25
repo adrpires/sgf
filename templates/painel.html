@@ -75,7 +75,8 @@
   .legend-dot.pagar { background:var(--pay); } .legend-dot.receber { background:var(--rec); }
   .legend-dot.meta { background:var(--accent); }
   label { color:var(--muted); font-size:13px; }
-  input[type="date"], select { border:1px solid var(--line); border-radius:8px; padding:6px 8px; font:inherit; background:#fff; max-width:100%; }
+  input.data-br, select { border:1px solid var(--line); border-radius:8px; padding:6px 8px; font:inherit; background:#fff; max-width:100%; }
+  input.data-br { width:8.5rem; }
   select { min-width:260px; }
   .sessao { margin-top:16px; border:1px solid var(--line); border-left:4px solid var(--pay); border-radius:12px; padding:0; background:#fff; }
   .sessao summary { cursor:pointer; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center; padding:12px; font-weight:700; font-size:16px; }
@@ -146,8 +147,8 @@ __MENU__
         <div class="sub" id="meta"></div>
       </div>
       <div class="row">
-        <label>De <input id="inicio" type="date"></label>
-        <label>Até <input id="fim" type="date"></label>
+        <label>De <input id="inicio" class="data-br" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off"></label>
+        <label>Até <input id="fim" class="data-br" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off"></label>
         <button id="buscar" type="button">Buscar</button>
         <button id="atualizar" type="button">Atualizar</button>
         <span id="idadeSync" class="idade-sync"></span>
@@ -383,7 +384,7 @@ function serieComparativo(inicio, fim) {
     const chave = diaIso(cursor);
     const doPeriodo = fonteLinhas().filter(item => !item.atipico && item.data === chave);
     serie.push({
-      label: String(cursor.getDate()).padStart(2, '0') + '/' + String(cursor.getMonth() + 1).padStart(2, '0'),
+      label: String(cursor.getDate()).padStart(2, '0') + '/' + String(cursor.getMonth() + 1).padStart(2, '0') + '/' + cursor.getFullYear(),
       pagar: soma(doPeriodo.filter(item => item.tipo === 'pagar'), 'valor'),
       receber: soma(doPeriodo.filter(item => item.tipo === 'receber'), 'valor'),
       atual: chave === fim
@@ -980,8 +981,8 @@ function renderConciliacao(titulos, inicio, fim) {
 }
 
 function render() {
-  const inicio = document.getElementById('inicio').value;
-  const fim = document.getElementById('fim').value;
+  const inicio = dataIso(document.getElementById('inicio').value);
+  const fim = dataIso(document.getElementById('fim').value);
   renderAlertas(inicio, fim);
   const titulos = fonteTitulos();
   const entradas = linhasDoPeriodo('receber', inicio, fim);
@@ -1121,20 +1122,46 @@ function hojeFortaleza() {
   partes.forEach(parte => { mapa[parte.type] = parte.value; });
   return mapa.year + '-' + mapa.month + '-' + mapa.day;
 }
+function dataBr(iso) {
+  const texto = String(iso || '');
+  if (texto.length < 10 || texto.charAt(4) !== '-') return texto;
+  return texto.slice(8, 10) + '/' + texto.slice(5, 7) + '/' + texto.slice(0, 4);
+}
+function dataIso(texto) {
+  const casado = String(texto || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!casado) return '';
+  const dia = Number(casado[1]);
+  const mes = Number(casado[2]);
+  const ano = Number(casado[3]);
+  const prova = new Date(ano, mes - 1, dia);
+  if (prova.getFullYear() !== ano || prova.getMonth() !== mes - 1 || prova.getDate() !== dia) return '';
+  return casado[3] + '-' + casado[2] + '-' + casado[1];
+}
+function mascaraData(campo) {
+  const digitos = String(campo.value || '').replace(/\D/g, '').slice(0, 8);
+  let texto = digitos;
+  if (digitos.length > 4) texto = digitos.slice(0, 2) + '/' + digitos.slice(2, 4) + '/' + digitos.slice(4);
+  else if (digitos.length > 2) texto = digitos.slice(0, 2) + '/' + digitos.slice(2);
+  campo.value = texto;
+}
 const inicioEl = document.getElementById('inicio');
 const fimEl = document.getElementById('fim');
 const vigente = hojeFortaleza();
-inicioEl.max = vigente;
-fimEl.max = vigente;
-inicioEl.value = vigente.slice(0, 8) + '01';
-fimEl.value = vigente;
+inicioEl.value = dataBr(vigente.slice(0, 8) + '01');
+fimEl.value = dataBr(vigente);
 function limitarAoVigente() {
-  if (fimEl.value > vigente) fimEl.value = vigente;
-  if (inicioEl.value > vigente) inicioEl.value = vigente;
-  if (inicioEl.value && fimEl.value && inicioEl.value > fimEl.value) inicioEl.value = fimEl.value;
+  let inicio = dataIso(inicioEl.value);
+  let fim = dataIso(fimEl.value);
+  if (fim && fim > vigente) fim = vigente;
+  if (inicio && inicio > vigente) inicio = vigente;
+  if (inicio && fim && inicio > fim) inicio = fim;
+  if (inicio) inicioEl.value = dataBr(inicio);
+  if (fim) fimEl.value = dataBr(fim);
 }
 function periodoPronto() {
-  return /^\d{4}-\d{2}-\d{2}$/.test(inicioEl.value) && /^\d{4}-\d{2}-\d{2}$/.test(fimEl.value) && inicioEl.value <= fimEl.value;
+  const inicio = dataIso(inicioEl.value);
+  const fim = dataIso(fimEl.value);
+  return !!inicio && !!fim && inicio <= fim;
 }
 let timerPeriodo = 0;
 function aplicarPeriodo() {
@@ -1142,7 +1169,7 @@ function aplicarPeriodo() {
   limitarAoVigente();
   if (!periodoPronto()) return;
   const id = ++pedidoRecorte;
-  const url = '/painel/recorte?inicio=' + encodeURIComponent(inicioEl.value) + '&fim=' + encodeURIComponent(fimEl.value);
+  const url = '/painel/recorte?inicio=' + encodeURIComponent(dataIso(inicioEl.value)) + '&fim=' + encodeURIComponent(dataIso(fimEl.value));
   fetch(url).then(function(resposta){ return resposta.json(); }).then(function(dados){
     if (id !== pedidoRecorte) return;
     if (!dados || !dados.ok) { render(); return; }
@@ -1159,8 +1186,8 @@ function agendarPeriodo() {
   timerPeriodo = setTimeout(aplicarPeriodo, 2000);
 }
 document.getElementById('buscar').onclick = function() { aplicarPeriodo(); };
-inicioEl.addEventListener('input', agendarPeriodo);
-fimEl.addEventListener('input', agendarPeriodo);
+inicioEl.addEventListener('input', function() { mascaraData(inicioEl); agendarPeriodo(); });
+fimEl.addEventListener('input', function() { mascaraData(fimEl); agendarPeriodo(); });
 inicioEl.addEventListener('change', agendarPeriodo);
 fimEl.addEventListener('change', agendarPeriodo);
 inicioEl.addEventListener('blur', aplicarPeriodo);

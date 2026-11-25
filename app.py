@@ -554,14 +554,15 @@ def periodo_formulario(inicio, fim):
     if not inicio and not fim:
         hoje = datetime.now()
         return hoje.replace(day=1).strftime("%Y-%m-%d"), hoje.strftime("%Y-%m-%d")
-    try:
-        ini = datetime.strptime(inicio, "%Y-%m-%d")
-        final = datetime.strptime(fim, "%Y-%m-%d")
-    except ValueError:
+    ini = normalizar_data(inicio)
+    final = normalizar_data(fim)
+    if not ini or not final:
         return None
-    if final < ini or (final - ini).days > 400:
+    inicio_data = datetime.strptime(ini, "%Y-%m-%d")
+    fim_data = datetime.strptime(final, "%Y-%m-%d")
+    if fim_data < inicio_data or (fim_data - inicio_data).days > 400:
         return None
-    return inicio, fim
+    return ini, final
 
 
 def bloco_atualizar(_csrf, gerado_em):
@@ -682,6 +683,31 @@ def nome_origem(codigo):
     if not normal:
         return "Sem filial"
     return f"Filial {normal}"
+
+
+def data_br(iso):
+    texto = str(iso or "").strip()
+    if len(texto) >= 10 and texto[4:5] == "-" and texto[7:8] == "-":
+        return f"{texto[8:10]}/{texto[5:7]}/{texto[0:4]}"
+    return texto
+
+
+def normalizar_data(texto):
+    bruto = str(texto or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", bruto):
+        candidato = bruto
+    else:
+        casado = re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", bruto)
+        if not casado:
+            return ""
+        candidato = f"{casado.group(3)}-{casado.group(2)}-{casado.group(1)}"
+    try:
+        return datetime.strptime(candidato, "%Y-%m-%d").date().isoformat()
+    except ValueError:
+        return ""
+
+
+app.template_filter("data_br")(data_br)
 
 
 def texto_fortaleza(iso):
@@ -1233,7 +1259,7 @@ def lancamentos():
         if not csrf_ok():
             return redirect("/lancamentos")
         tipo = request.form.get("tipo", "")
-        data = request.form.get("data", "")
+        data = normalizar_data(request.form.get("data", ""))
         origem = codigo_origem(request.form.get("origem", ""))
         descricao = " ".join(request.form.get("descricao", "").split())
         valor = valor_br(request.form.get("valor", ""))
@@ -1243,7 +1269,7 @@ def lancamentos():
             codigos &= permitidas
         if tipo not in {"entrada", "despesa"}:
             erro = "Escolha entrada ou despesa."
-        elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}", data or ""):
+        elif not data:
             erro = "Informe a data do lançamento."
         elif origem not in codigos:
             erro = "Informe a loja de origem."
@@ -1545,11 +1571,12 @@ def agrupar_caixa(movimentos):
 
 
 def periodo_caixa(inicio, fim):
-    try:
-        ini = datetime.strptime(str(inicio or ""), "%Y-%m-%d").date()
-        final = datetime.strptime(str(fim or ""), "%Y-%m-%d").date()
-    except ValueError:
+    ini_texto = normalizar_data(inicio)
+    fim_texto = normalizar_data(fim)
+    if not ini_texto or not fim_texto:
         return "", "", "Informe a data inicial e a data final."
+    ini = datetime.strptime(ini_texto, "%Y-%m-%d").date()
+    final = datetime.strptime(fim_texto, "%Y-%m-%d").date()
     if final < ini:
         return "", "", "A data final precisa ser igual ou posterior à inicial."
     if (final - ini).days > 31:

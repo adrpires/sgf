@@ -5,7 +5,7 @@
 <style>
   .recortes { display:flex; gap:16px; align-items:flex-end; flex-wrap:nowrap; margin-bottom:16px; }
   .recortes label { display:flex; flex-direction:column; gap:4px; margin:0; width:auto; color:var(--muted); font-size:13px; }
-  .recortes input[type="date"] { width:auto; }
+  .recortes input.data-br { width:8.5rem; }
   .recortes .opcoes { margin:0 0 8px; }
   .loja { margin-top:12px; }
   .loja summary { cursor:pointer; font-weight:700; }
@@ -22,8 +22,8 @@
   {% if aviso %}<div class="aviso">{{ aviso }}</div>{% endif %}
   {% if consultando %}<div class="aviso" id="caixaAviso">O sincronismo está concluindo um movimento de caixa. A tela atualiza sozinha.</div>{% endif %}
   <div class="card recortes">
-    <label for="inicio">Data inicial <input id="inicio" name="inicio" type="date" required value="{{ inicio }}"></label>
-    <label for="fim">Data final <input id="fim" name="fim" type="date" required value="{{ fim }}"></label>
+    <label for="inicio">Data inicial <input id="inicio" class="data-br" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" value="{{ inicio|data_br }}"></label>
+    <label for="fim">Data final <input id="fim" class="data-br" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" value="{{ fim|data_br }}"></label>
     <div class="opcoes">
       <label><input type="radio" name="tipo" value="todos" {{ "checked" if tipo == "todos" else "" }}> Todos</label>
       <label><input type="radio" name="tipo" value="entradas" {{ "checked" if tipo == "entradas" else "" }}> Entradas</label>
@@ -73,8 +73,8 @@ function lojasBase() {
   return [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 }
 function desenhar() {
-  const inicio = document.getElementById('inicio').value;
-  const fim = document.getElementById('fim').value;
+  const inicio = dataIso(document.getElementById('inicio').value);
+  const fim = dataIso(document.getElementById('fim').value);
   const tipo = tipoMarcado();
   const filtrados = MOVIMENTOS.filter(item => dentro(item, inicio, fim) && aceitaTipo(item, tipo));
   const totais = {};

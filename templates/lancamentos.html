@@ -33,7 +33,7 @@
       <label><input type="radio" name="tipo" value="despesa"> Despesa</label>
     </div>
     <label for="data">Data</label>
-    <input id="data" name="data" type="date" required value="{{ request.form.get('data', '') }}">
+    <input id="data" name="data" class="data-br" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" required value="{{ request.form.get('data', '')|data_br }}">
     <label for="origem">Loja de origem</label>
     <select id="origem" name="origem" required>
       {% for origem in origens %}

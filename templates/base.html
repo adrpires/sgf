@@ -4,6 +4,30 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block titulo %}Painel SGF{% endblock %}</title>
+<script>
+function dataBr(iso) {
+  var texto = String(iso || '');
+  if (texto.length < 10 || texto.charAt(4) !== '-') return texto;
+  return texto.slice(8, 10) + '/' + texto.slice(5, 7) + '/' + texto.slice(0, 4);
+}
+function dataIso(texto) {
+  var casado = String(texto || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!casado) return '';
+  var dia = Number(casado[1]);
+  var mes = Number(casado[2]);
+  var ano = Number(casado[3]);
+  var prova = new Date(ano, mes - 1, dia);
+  if (prova.getFullYear() !== ano || prova.getMonth() !== mes - 1 || prova.getDate() !== dia) return '';
+  return casado[3] + '-' + casado[2] + '-' + casado[1];
+}
+function mascaraData(campo) {
+  var digitos = String(campo.value || '').replace(/\D/g, '').slice(0, 8);
+  var texto = digitos;
+  if (digitos.length > 4) texto = digitos.slice(0, 2) + '/' + digitos.slice(2, 4) + '/' + digitos.slice(4);
+  else if (digitos.length > 2) texto = digitos.slice(0, 2) + '/' + digitos.slice(2);
+  campo.value = texto;
+}
+</script>
 <style>
   :root { --bg:#f3f6fb; --card:#fff; --ink:#102033; --muted:#5c6b80; --line:#d7e0ec; --accent:#1d4ed8; --suave:#f8fafc; --menu:#102033; --menu-ink:#fff; }
   html[data-tema="escuro"] { --bg:#0e1624; --card:#172233; --ink:#e7eef8; --muted:#9aadc4; --line:#2c3e56; --accent:#60a5fa; --suave:#121c2c; --menu:#0b1220; --menu-ink:#e7eef8; }
@@ -35,6 +59,7 @@
   form.card, .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; color:var(--ink); }
   label { display:block; margin:12px 0 4px; color:var(--muted); font-size:13px; }
   input, select { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; background:var(--card); color:var(--ink); }
+  input.data-br { width:8.5rem; }
   .check { display:flex; align-items:center; gap:8px; margin-top:12px; }
   .check input { width:auto; }
   button, .botao { border:0; background:var(--accent); color:#fff; border-radius:8px; padding:8px 14px; cursor:pointer; text-decoration:none; display:inline-block; margin-top:16px; }
@@ -113,6 +138,9 @@ function alinharMarca() {
 }
 window.addEventListener('resize', alinharMarca);
 alinharMarca();
+document.querySelectorAll('input.data-br').forEach(function(campo) {
+  campo.addEventListener('input', function() { mascaraData(campo); });
+});
 </script>
 {% endif %}
 </body>
