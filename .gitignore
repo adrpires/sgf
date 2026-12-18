@@ -1,5 +1,4 @@
 .env
-pluggy.env
 painel_sgf.html
 backup-gestao-financeira-*.json
 api-sgf.pdf
